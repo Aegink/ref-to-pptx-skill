@@ -74,3 +74,5 @@ python scripts/export_pptx.py --out work/my-deck --ppt-master vendor/ppt-master 
 Skill 的脚本和文档采用 [MIT 许可](LICENSE)。另行发布的模板可附各自的许可说明。
 
 感谢 Hugo He 开发的 PPT Master。Skill 使用它导出可编辑的 PowerPoint，按依赖锁文件下载指定版本，并保留上游许可、署名和相关校验。 [PPT Master](https://github.com/hugohe3/ppt-master) · [依赖锁文件](references/dependency-lock.json)
+
+社区友链 [LINUX DO](https://linux.do/)
