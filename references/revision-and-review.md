@@ -4,6 +4,8 @@
 
 For an authored project, `project/svg_output`, `project/images`, `project/notes`, `style-profile.json` and `layout-contracts.json` are the source. HTML is a preview and PPTX is an exported result. For a presentation edited manually after export, the latest PPTX becomes the source and must enter official native editing. The wrapper detects an altered last-exported PPTX and refuses to overwrite it from stale SVGs.
 
+Keep patches, visual comparisons and separately saved revisions in the project's [working subfolder](runtime.md#默认工作目录) by default. Use the existing build directory for refresh, validation and review records tied to that build.
+
 Change only the necessary objects and their layout relationships. A text change may need a different wrap; a moved caption may require its group or text frame to move. It does not justify reinitializing all pages. Use a new filename for the revised PPTX and preserve the original.
 
 ```sh

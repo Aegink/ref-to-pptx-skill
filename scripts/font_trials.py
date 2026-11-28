@@ -33,6 +33,9 @@ def validate_trials(plan, base=None, *, required=False):
         if mode == 'limited':
             require_text(trial.get('basis'), f'{field}.basis (source or editability constraint)')
             require_text(trial.get('search'), f'{field}.search (attempt and result)')
+        direct_artwork = mode == 'lettering' and 'artwork_basis' in trial
+        if direct_artwork:
+            require_text(trial['artwork_basis'], f'{field}.artwork_basis (the glyph or text-image relation requiring artwork)')
         require_text(trial.get('board'), f'{field}.board')
         fingerprint = trial.get('board_sha256', '')
         if not isinstance(fingerprint, str) or not re.fullmatch(r'[0-9a-f]{64}', fingerprint):
@@ -43,8 +46,9 @@ def validate_trials(plan, base=None, *, required=False):
                 raise ValueError(f'{field}.board must be a saved local specimen beside the plan')
             if sha256(board.read_bytes()).hexdigest() != fingerprint:
                 raise ValueError(f'{field}.board changed after the font trial')
-        candidates = trial.get('candidates')
-        if not isinstance(candidates, list) or len(candidates) < (2 if mode == 'compared' else 1):
+        candidates = trial.get('candidates', [] if direct_artwork else None)
+        minimum = 2 if mode == 'compared' else 0 if direct_artwork else 1
+        if not isinstance(candidates, list) or len(candidates) < minimum:
             raise ValueError(f'{field} needs actual candidate results')
         sources = set()
         families = set()
@@ -61,27 +65,40 @@ def validate_trials(plan, base=None, *, required=False):
                 sources.add(family)
         if mode == 'compared' and not sources:
             raise ValueError(f'{field} needs a candidate researched from a public font source')
-        if mode == 'lettering' and not sources:
+        if mode == 'lettering' and not direct_artwork and not sources:
             require_text(trial.get('search'), f'{field}.search (attempt and result)')
         if mode != 'lettering' and trial['family'].strip().casefold() not in families:
             raise ValueError(f'{field}.family must name the tested winner')
     return trials
 
 
-def check_svg(root, source_dir, trials, slide, page_review, *, staged=None):
+def check_svg(root, source_dir, trials, slide, page_review, *, staged=None, slide_plan=None, prefix=''):
+    layout = ((slide_plan or {}).get('design') or {}).get('poster_layout') or {}
+    text_groups = layout.get('text', [])
+    artwork_groups = [group for group in text_groups if group.get('artwork_trial')]
+    exceptions = {ref for ref, row in layout.get('artwork_exceptions', {}).items() if row['mode'] == 'editable-text'}
+    editable_groups = [group for group in text_groups if exceptions.intersection(group.get('artwork_sources', []))]
     if trials is None:
+        if artwork_groups or editable_groups:
+            raise ValueError(f'{slide} needs the reviewed lettering trial for each planned artwork or editable display group')
         return
     used = {}
+    nodes = {}
+    visible_text = set()
+    artwork = {}
 
     def visit(element, role=None, family=None):
         tag = element.tag.rsplit('}', 1)[-1]
         if tag == 'defs':
             return
+        if ident := element.get('id'):
+            nodes[ident] = element
         role = element.get(TRIAL, role)
         inline = re.search(r'(?:^|;)\s*font-family\s*:\s*([^;]+)', element.get('style', ''))
         family = inline[1] if inline else element.get('font-family', family)
         text = ' '.join(''.join(element.itertext()).split()) if tag in ('text', 'tspan') else ''
         if text:
+            visible_text.add(element)
             trial = trials.get(role, {})
             actual = (family or '').split(',')[0].strip().strip("'\"").casefold()
             if trial.get('mode') == 'lettering' or not actual or actual != trial.get('family', '').strip().casefold():
@@ -92,6 +109,7 @@ def check_svg(root, source_dir, trials, slide, page_review, *, staged=None):
             if trial.get('mode') != 'lettering' or element.get('aria-label') != trial['sample']:
                 raise ValueError(f'{slide} lettering image needs its artwork trial and exact aria-label')
             used.setdefault(role, set()).add(' '.join(trial['sample'].split()))
+            artwork[element] = role
             href = element.get('href') or element.get(XLINK, '')
             path = (source_dir / href).resolve()
             data = (staged or {}).get(path)
@@ -106,6 +124,22 @@ def check_svg(root, source_dir, trials, slide, page_review, *, staged=None):
             visit(child, role, family)
 
     visit(root)
+    for group in artwork_groups:
+        ident = group['id']
+        role = group['artwork_trial']
+        holder = nodes.get(prefix + ident)
+        descendants = set(holder.iter()) if holder is not None else set()
+        images = descendants.intersection(artwork)
+        if len(images) != 1 or any(artwork[node] != role for node in images) or descendants & visible_text:
+            raise ValueError(f'{slide} text group {ident} must use its approved independent lettering PNG via {TRIAL}')
+        expected = ''.join(slide_plan['content'][index - 1] for index in group['copy'])
+        if ''.join(trials[role]['sample'].split()) != ''.join(expected.split()):
+            raise ValueError(f'{slide} lettering PNG for {ident} must contain the exact planned words')
+    for group in editable_groups:
+        holder = nodes.get(prefix + group['id'])
+        descendants = set(holder.iter()) if holder is not None else set()
+        if not descendants & visible_text or descendants.intersection(artwork):
+            raise ValueError(f"{slide} text group {group['id']} must use editable text as explicitly requested")
     reviews = mapping(page_review, f'{slide}.font_review')
     if set(reviews) != set(used):
         raise ValueError(f'{slide} needs a fresh font review for each type role actually used on this page')

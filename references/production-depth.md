@@ -24,6 +24,10 @@ For new outlines, set the optional `finish_plan.integration_label` to the meanin
 
 信息页和海报页的 `focus` 写主角或主结论，`support` 列承担不同任务的次要部件，`visual_plan` 写实际素材与摆法，`balance` 写密集区、安静区和字图可读性。对应的图表、图件或视觉构成也列入本页 `visuals`。图数由需要表达的关系决定。重复配图、空洞的支持文案或装饰性脚注都会消耗容量。
 
+有多件图像、数据列或局部需要近读时，在 `support` 和 `balance` 写出最容易串组的对象、对应的实际短注或释文，以及用哪处可见边缘、起线或净空把两者连起来。已有文案时先试移位、重分组或改善局部底色。确缺识别所需的内容时，用事实、图中可见的观察或已有素材补足。固定文案按现有内容调整层级和落位。
+
+信息页借用留白节奏时，用空隙分出阅读阶段或隔开承担不同任务的证据，同时把每组必要的比较、图题、解释和条件安排在读者容易找到的位置。横版空间变宽时可以重排各组，给密集的图文足够的阅读面积。用实际图文试排后，读者仍应能沿主结论找到证据，并说清证据支持的内容。
+
 ```json
 "density": {
   "mode": "information",
@@ -37,11 +41,9 @@ For new outlines, set the optional `finish_plan.integration_label` to the meanin
 }
 ```
 
-信息页借用参考的留白时，先安排清楚的结论、必要证据、比较条件及图注，再用空间隔开阅读环节。横版可以重组证据区。要求观众理解的证据和说明要在实际试排中顺着结论找得到。
-
 大块浅色或深色背景先在正常尺寸看层次，再用局部对照看纹理、反光、淡边和次要景物。例如原图右侧从墙面光斑过渡到贴近边沿的暗纹时，保留这段变化和文字可读性。只有实际参考表现为纯净平面时，才沿用相应的平面处理。选配真实主题相关的资产和可编辑的解释图形。科学证据保留原始语义，图注和解释可补足关联。
 
-背景和前景组成连贯场景时，在实际字图同页中核对主体外沿、背景转折和通向标题或数字的区域。沿参考查明哪些明暗、纹理和轮廓承担读序，在哪个局部可以压低干扰以让文字读清。两张整页在接近尺度下对照，再看关键边缘与小字。
+背景与前景一起形成场景时，另看主体轮廓外沿及通向标题、图注或数字的这一段。试出哪段底图的明暗、纹理或同源轮廓要连续，哪处只需局部减弱以给文字净空。把底图、主体和实际字组放在同一页试。
 
 选择 `quiet` 时，同时填写 `quiet_reason` 和 `quiet_basis`。用户明确要求时，`{"kind":"user","id":"r1"}` 指向已记录的用户需求，并适用于该页。原参考确实极简时，`{"kind":"reference","id":"A4"}` 指向本页 `reference_use.pages`，同时在 `reference_selection.user_references` 登记用户指定的参考 ID，并记录其实际页面观察。评审核对真实需求或原图。制作方自行选用的布局指南、原型和风格预设均无法提供简化依据。
 
@@ -54,6 +56,14 @@ Before producing the full set, inventory the content and identify representative
 Work in manageable batches chosen for the project's risks. Within each batch, test the first page that needs an unproven composition with its actual copy and image sizes. Fix that relationship before reusing it. Inspect the individual pages at full size and read the evolving overview for density, rhythm and repeated imagery. If a picture recurs, check that the new crop, annotation or comparison gives it a necessary second job. A high-quality pilot never licenses unchecked later pages. Do not manufacture layout variety with arbitrary alternating templates. Repeated jobs may share a layout, while different figure counts and narrative relationships need an appropriate adaptation.
 
 Each page needs a concrete visual observation in HTML and PPT. Use the actual page's content and record the result of a planned check. For example, verify the table-to-caption clearance on one page and the placement of a turn angle against the product's axis on another. Record visible problems in the findings before approving the page. Once you have viewed each page in a batch, [submit separate observations in one command](runtime.md#preview-and-inspect). Shared checks may stay in the overview. The gate rejects reused notes for different current screenshots and keeps observations tied to the actual screenshots and, for `per-page-v1`, the HTML design intent.
+
+### 文旅海报逐页变化
+
+同一套文旅海报从大纲开始逐张设计。每页用 `design.finish_plan.reuse_and_variation` 写清它承接哪些系列线索，和相邻海报在哪个可见关系上有变化，以及本页的哪条内容或原参考支持这一变化。模板的图窗、遮挡、字组落点和留白节奏有页间差异时，用新图文承接这些差异。即使各页的大构图已经不同，也要逐页重审局部，例如小字块的方向、长短疏密、起线和它贴着的图像边缘。
+
+变化由本页的阅读任务决定。要让读者看城门檐口，可以让窄签沿门框落位。下一页要看水岸展开，就可以用横向裁幅和两处顺着堤线分开的释文。同一系列仍可共用墨色、材质、地名层级和索引。观众应看得出构图、阅读入口或图文配合的实际变化。只换城市、照片或标题而保留同一构图和字组结构，按套版处理。用户明确锁定某个版式关系时，在允许变化的范围内按页设计。
+
+试排通过后，把已验证的共用风格、实现方法和导出注意点传给全套。试排页的具体构图、裁幅、叠放和字组留在本页，其他页按自己的构图计划制作。先把第一张非试排页用真实图文做成 HTML，与试排页并看。发现套版就重排，再推进余页。有新增导出风险才补做局部 PPTX 试样。交付前按实际顺序独立核对每页，见[海报页的独立验收](first-pass-review.md#海报页的独立验收)。
 
 ## Background richness and unified light
 

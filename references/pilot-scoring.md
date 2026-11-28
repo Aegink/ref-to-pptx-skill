@@ -1,5 +1,7 @@
 # Independent review and pilot scoring
 
+For new work using [independent original-reference decisions](runtime.md#原图判据与当前画面), compare the same original regions, HTML and native PPTX using the generated checklist. Select pilots by the frozen visual challenges and use `expansion-form` and `expansion` to release the full deck. Apply the scoring and `register-pilot` commands below to builds using the earlier receipt format.
+
 ## Assign and run the review
 
 For a new deck or substantial visual repair, request a separate review agent when delegation is available and authorized. The author produces the material and performs geometry, font and reading checks. The reviewer independently inspects the artifacts and gives the next decision. The same reviewer can follow a page through iterations. For a typo or similar local correction, check the changed element and the affected render.
@@ -13,7 +15,7 @@ Use the actual brief, content, selected reference crop, current sources and curr
 | Representative PPTX | The current single-slide PPTX rendering and its relationship to approved HTML. Check effective fonts, editability, wrapping, crop and pertinent style relationships | Export mapping or source. Revisit HTML if the source changes, then re-export and re-score |
 | Complete draft and final PPTX | Page sequence and key roles, repaired pages, final render fidelity, omissions and unresolved feedback | Edit the responsible sources and recheck the affected and dependent pages |
 
-Use one hardest or most representative trial per materially different page family. If a travel or cultural deck mixes posters and information pages, each has its own reference or suitable library prototype and its own review. When the brief prioritizes fidelity to an actual reference, use the numerical protocol below. Where there is no comparable reference, review the trial against the brief, real copy and audience tasks. Record the reviewer and next action. If delegation is unavailable, perform and label a separate evidence-based self-check. Report a required independent approval as pending until it actually takes place.
+Select trials that exercise the original's difficult relationships. If a travel or cultural deck mixes posters and information pages, each has its own reference or suitable library prototype and its own review. Where there is no comparable reference, review the trial against the brief, real copy and audience tasks. Record the reviewer and next action. If delegation is unavailable, perform and label a separate evidence-based self-check. Report a required independent approval as pending until it actually takes place.
 
 ## Check the criteria against the original
 
@@ -49,6 +51,8 @@ When the reviewer rejects the trial, record the failed item, its visible locatio
 ## 最终交付核对试排
 
 使用 `reference-detail-v2` 的 PPTX 项目，为使用了实际参考的页面族设置可观察的 `style_targets`，并为各页面族登记已通过的单页试排。试排沿用全稿的稳定页面 ID。试排中的代表页排在第 1 页，其样式目标映射到第 1 页。保留试排工程、原参考裁图、评分标准、评审记录和实际 PPTX 渲染。纳入全稿时使用同一版代表页和共用视觉规范。
+
+这一核对固定已验收的代表页和它适用的共用规范。其余文旅海报按各自原参考和实际内容重组。页级目标只列在实际适用的页面，全稿的变化按[海报页的独立验收](first-pass-review.md#海报页的独立验收)判断。
 
 将代表页的每项 `style_targets` 以原 ID 列为评分标准中的关键相似度项目。评分回执应指向该单页工程审查过的原参考裁图 `style-comparisons/reference-01.png` 以及当前导出的单页 PPTX 和对应渲染。
 

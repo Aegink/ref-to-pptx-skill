@@ -5,6 +5,9 @@ import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+from content_gate import poster_study_lines
+from grounded_images import review_rows as photo_review_rows, source_kinds
+from review_archive import DIRECTORY as REVIEW_HISTORY
 from production_policy import DENSITY_MODES, density_required, validate_page_density, validate_production
 from visual_system import page_style, validate_profile, visual_outline
 
@@ -59,21 +62,6 @@ def permissions(plan, slide_id):
     for override in plan['policy'].get('overrides', []):
         if override['slide'] == slide_id:
             result.update(override['allow'])
-    return result
-
-
-def source_kinds(source_id, sources, seen=()):
-    if source_id not in sources or source_id in seen:
-        raise ValueError('Unknown or cyclic source: ' + source_id)
-    source = sources[source_id]
-    if source['kind'] != 'derived':
-        return {source['kind']}
-    parents = source.get('parents', [])
-    if not parents:
-        raise ValueError('Derived source needs parents: ' + source_id)
-    result = set()
-    for parent in parents:
-        result |= source_kinds(parent, sources, (*seen, source_id))
     return result
 
 
@@ -166,7 +154,7 @@ def validate_layer_plan(slide):
             nonempty(target, label + '.targets')
 
 
-def validate(plan):
+def validate(plan, *, photo_policy=False, source_base=None):
     if plan.get('schema') != 1:
         raise ValueError('Unsupported plan schema')
     brief = plan['brief']
@@ -316,6 +304,7 @@ def validate(plan):
         if decision.get('status') not in ('pending', 'resolved') or type(decision.get('required')) is not bool:
             raise ValueError('Decision needs status and required flag')
     validate_production(plan)
+    photo_review_rows(plan, strict=photo_policy, base=source_base)
     return plan
 
 
@@ -337,6 +326,12 @@ def documents(plan, profile=None):
             for ref_id, locator in selection['pages'].items():
                 if ref_id in selection['observations']:
                     lines += ['', f'### {ref_id}（{locator}）', '', selection['observations'][ref_id]]
+        studies = selection.get('poster_studies', {})
+        if studies:
+            lines += ['', '## 原海报逐页详解', '']
+            for ref_id, study in studies.items():
+                lines.extend(poster_study_lines(ref_id, selection['pages'][ref_id], study))
+                lines.append('')
     lines += visual_outline(profile, families)
     intake = plan.get('content_intake')
     if intake and intake.get('pages'):
@@ -406,6 +401,43 @@ def documents(plan, profile=None):
                 for key, label in STUDY_FIELDS:
                     if key in s['design']['study']:
                         lines += ['### ' + label, '', s['design']['study'][key], '']
+            poster_layout = s['design'].get('poster_layout')
+            if poster_layout:
+                lines += ['### 上屏文案、位置与排法', '']
+                for group in poster_layout['text']:
+                    region = ', '.join(str(value) for value in group['region'])
+                    words = ' / '.join(s['content'][index - 1] for index in group['copy'])
+                    lines += [f"- **{group['id']}｜{group['role']}** [{region}]。{words}",
+                              f"  - 字体 {group['font']}。{group['font_reason']}。{group['setting']}。落位 {group['anchor']}。依据 {group['basis']}"]
+                    if artwork := group.get('artwork_trial'):
+                        lines.append(f'  - 独立艺术字试样 {artwork}。')
+                    if sources := group.get('artwork_sources'):
+                        lines.append(f"  - 原稿定制字组 {', '.join(sources)}。")
+                for ident, exception in poster_layout.get('artwork_exceptions', {}).items():
+                    lines.append(f"- 艺术字处理调整 {ident}。{exception['basis']}")
+                lines += ['', '### 图形位置与前后关系', '', f"**背景** {poster_layout['background']}", '']
+                for row in poster_layout['visuals']:
+                    region = ', '.join(str(value) for value in row['region'])
+                    visual = s['visuals'][row['visual'] - 1]['description']
+                    lines += [f"- {visual} [{region}]。{row['treatment']}。{row['anchor']}。依据 {row['basis']}"]
+                lines += ['', f"**叠放顺序** {poster_layout['layers']}", '', f"**构图依据** {poster_layout['basis']}", '',
+                          f"**失败判据** {poster_layout['failure']}", '']
+            poster_type = s['design'].get('poster_type')
+            if poster_type:
+                lines += ['### 原参考小字与本页处理', '']
+                for ref_id, source in poster_type.items():
+                    for group in source['groups']:
+                        region = ', '.join(str(value) for value in group['region'])
+                        lines += [f"- **{ref_id} / {group['id']}** [{region}]。{group['role']}。{group['traits']}。{group['layout']}。{group['anchor']}",
+                                  f"  - 本页处理。{group['treatment']}"]
+                        if group['copy']:
+                            words = ' / '.join(s['content'][index - 1] for index in group['copy'])
+                            lines += [f"  - 文案为「{words}」。目标 {group['target']}。{group['failure']}"]
+                        else:
+                            lines += [f"  - 省略理由。{group['omission_reason']}"]
+                    if not source['groups']:
+                        lines += [f"- **{ref_id}**。{source['none_visible']}"]
+                lines.append('')
     lines += ['', '## 来源定位索引', '']
     for source in plan.get('sources', []):
         lines.append(f'- {source["id"]}：{source["locator"]}')
@@ -414,6 +446,11 @@ def documents(plan, profile=None):
     record += ['', '## 来源', '']
     for source in plan.get('sources', []):
         record += [f'### {source["id"]}', '', f'类型：{source["kind"]}', '', f'定位：{source["locator"]}', '', f'使用依据：{source["rights"]}', '', f'说明：{source.get("note", "")}', '', '派生自：' + ', '.join(source.get('parents', [])), '']
+        if photo := source.get('photo_base'):
+            record += [f"实拍底图。{photo['subject']}。文件 `{photo['file']}`。SHA-256 `{photo['sha256']}`。", '']
+        if edit := source.get('ai_edit'):
+            record += [f"以实拍 `{edit['base']}` 为底图。工具 {edit['tool']}。实际处理 {edit['changes']}。", '',
+                       '保留项。' + '、'.join(edit['preserve']) + '。', '']
     evidence_pages = [(i, s) for i, s in enumerate(plan['slides'], 1) if s.get('claim_evidence')]
     if evidence_pages:
         record += ['## 关键结论与证据', '']
@@ -451,6 +488,34 @@ def write_documents(path, profile_path=None):
     (path.parent / 'materials-and-decisions.md').write_text(record, encoding='utf-8')
 
 
+def verify_poster_copy(svg, slide, prefix=''):
+    layout = slide.get('design', {}).get('poster_layout')
+    if not layout:
+        return
+    ns = '{http://www.w3.org/2000/svg}'
+    inactive = {node for definitions in svg.iter(ns + 'defs') for node in definitions.iter()}
+    nodes = {node.get('id'): node for node in svg.iter() if node.get('id') and node not in inactive}
+    live = {node: ''.join(node.itertext()) for node in svg.iter(ns + 'text') if node not in inactive}
+    live.update({node: node.get('aria-label', '') for node in svg.iter(ns + 'image')
+                 if node not in inactive and node.get('data-ref-font-trial')})
+    live = {node: words for node, words in live.items() if words.strip()}
+    matched = set()
+    for group in layout['text']:
+        ident = group['id']
+        holder = nodes.get(prefix + ident)
+        if holder is None:
+            raise ValueError(f"{slide['id']} text group {ident} is absent from the approved render; sync its outline before delivery")
+        objects = [node for node in holder.iter() if node in live]
+        actual = ''.join(live[node] for node in objects)
+        expected = ''.join(slide['content'][index - 1] for index in group['copy'])
+        if matched.intersection(objects) or ''.join(actual.split()) != ''.join(expected.split()):
+            raise ValueError(f"{slide['id']} poster text group {ident} differs from the reviewed outline; "
+                             'sync the approved text into the outline before delivery')
+        matched.update(objects)
+    if live.keys() - matched:
+        raise ValueError(f"{slide['id']} has approved SVG text outside the saved poster groups; sync the outline before delivery")
+
+
 def verify_build(root, final=False):
     root = Path(root)
     build = read(root / 'build.json')
@@ -463,12 +528,25 @@ def verify_build(root, final=False):
             raise ValueError('Required project outline is missing')
         validate_profile(profile)
         return {'status': 'legacy-or-explicit-exemption'}
-    plan = validate(read(path))
+    plan = validate(read(path), photo_policy=build.get('photo_grounding_required', False))
+    if build.get('reference_fidelity_sha256') or (root / 'project/reference-fidelity.json').is_file():
+        from reference_fidelity import compiled_rows
+        from content_gate import require_fidelity_items
+        base, relations = compiled_rows(root, plan)
+        if base is None:
+            raise ValueError('The compiled reference-fidelity proof is missing')
+        require_fidelity_items(plan, relations)
     from font_trials import check_svg as check_trial_fonts, validate_trials
     trials = validate_trials(plan, required=build.get('font_trials_required', False))
-    if build.get('content_review_required'):
+    edited_photos = photo_review_rows(plan) if build.get('photo_grounding_required') else {}
+    if build.get('content_review_required') or edited_photos:
         from content_gate import require as require_content_review
-        require_content_review(plan)
+        require_content_review(plan, poster_study_depth=build.get('poster_study_depth_required', False),
+                               poster_lettering_required=build.get('poster_lettering_required', False),
+                               poster_artwork_required=build.get('poster_artwork_required', False),
+                               poster_copy_checklist_required=build.get('poster_copy_checklist_required', False),
+                               photo_policy=build.get('photo_grounding_required', False),
+                               archive=root / REVIEW_HISTORY if build.get('review_archive_required') or edited_photos else None)
     if [s['id'] for s in plan['slides']] != [s['id'] for s in build['pages']]:
         raise ValueError('Actual page order differs from the outline; update the affected plan entries')
     for filename, expected in zip(('outline.md', 'materials-and-decisions.md'), documents(plan, profile)):
@@ -481,7 +559,8 @@ def verify_build(root, final=False):
         actual = set()
         svg = (root / page['svg']).resolve()
         current_svg = ET.parse(svg).getroot()
-        check_trial_fonts(current_svg, svg.parent, trials, spec['id'], spec.get('font_review', {}))
+        check_trial_fonts(current_svg, svg.parent, trials, spec['id'], spec.get('font_review', {}),
+                          slide_plan=spec, prefix=f"p{page['page']}-")
         for element in current_svg.iter('{http://www.w3.org/2000/svg}image'):
             href = element.get('href') or element.get('{http://www.w3.org/1999/xlink}href', '')
             asset_path = (svg.parent / href).resolve()
@@ -501,6 +580,7 @@ def main():
     writer = sub.add_parser('write')
     writer.add_argument('--plan', type=Path, required=True)
     writer.add_argument('--profile', type=Path)
+    writer.add_argument('--archive', type=Path, help='Review history if it is stored away from the plan')
     style_check = sub.add_parser('check-style')
     style_check.add_argument('--profile', type=Path, required=True)
     check = sub.add_parser('check')
@@ -508,6 +588,10 @@ def main():
     check.add_argument('--final', action='store_true')
     args = parser.parse_args()
     if args.action == 'write':
+        folder = args.plan.resolve().parent
+        if not (folder.name == 'project' and (folder.parent / 'build.json').is_file()):
+            from authoring_gate import outline_inputs
+            outline_inputs(read(args.plan), folder, args.archive or folder / REVIEW_HISTORY)
         write_documents(args.plan, args.profile)
         print(json.dumps({'outline': str(args.plan.parent / 'outline.md'), 'materials': str(args.plan.parent / 'materials-and-decisions.md')}, ensure_ascii=False))
     elif args.action == 'check-style':

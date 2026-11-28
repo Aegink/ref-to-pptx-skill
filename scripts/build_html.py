@@ -1,16 +1,20 @@
 """Initialize once from authored SVGs and refresh without redesign."""
-import argparse,copy,html,json,re,shutil
+import argparse,copy,html,json,os,re,shutil
 from pathlib import Path
 import xml.etree.ElementTree as E
 from project_state import Q,read,save,sha,refresh,validate_svg
 from plan_project import validate as validate_plan, write_documents
 from visual_system import page_style, validate_profile
-from content_gate import require as require_content_review
+from content_gate import poster_reference_ids, reference_ids, require as require_content_review
 from font_trials import check_svg as check_trial_fonts, validate_trials
+from grounded_images import review_rows as photo_review_rows
 from production_policy import POSTER_REVIEW_PROTOCOL, poster_review_applies
+from reference_fidelity import enabled as fidelity_enabled
 from type_peers import verify_svg_peers
 from style_review import targets as validate_style_targets
 from delivery_scope import validate as validate_scope, roster as check_roster
+from review_archive import DIRECTORY as REVIEW_HISTORY, copy_content_history, copy_pilot_history, require_expansion
+from workflow_version import current_version
 def initialize(spec_path,out):
     spec=read(spec_path);base=spec_path.parent
     profile=read(base/spec['profile']);canvas=profile.get('canvas')
@@ -30,23 +34,46 @@ def initialize(spec_path,out):
         'basis':'Initial full-deck authoring roster; agent must reconcile it with the user request before authoring.'}
     check_roster(scope,[{'id':s.get('id',f'slide-{i:02}')} for i,s in enumerate(slides,1)])
     plan_path=(base/spec['plan']).resolve() if spec.get('plan') else None
-    if not plan_path and not str(spec.get('planning_waiver','')).strip():
+    poster_intent = spec.get('presentation_intent') == 'poster-series' or 'poster' in (families or {})
+    if not plan_path and (poster_intent or style_targets or not str(spec.get('planning_waiver','')).strip()):
         raise ValueError('First save the detailed outline; provide plan in the spec (see brief-and-outline.md)')
-    content_review_required = bool(plan_path and families is not None)
+    content_review_required = False
+    archive_required = False
+    expansion = None
+    strict_reference = False
     trials = None
     if plan_path:
-        plan=validate_plan(read(plan_path))
-        trials=validate_trials(plan, plan_path.parent, required=(
-            content_review_required and plan['brief']['input_mode'] != 'existing_deck'
-        ))
+        plan=validate_plan(read(plan_path), photo_policy=True)
+        strict_reference = fidelity_enabled(plan)
+        posters = {slide['id'] for slide in plan['slides'] if poster_review_applies(plan, slide)}
+        if poster_intent and not posters:
+            raise ValueError('Identify the poster pages in the plan before building the preview')
+        standard_review = families is not None or bool(posters) or bool(reference_ids(plan))
+        edited_photos = photo_review_rows(plan)
+        content_review_required = standard_review or bool(edited_photos)
         if content_review_required:
             require_content_review(plan, plan_path.parent, for_new_build=True)
+            archive_required = plan.get('content_intake', {}).get('review_protocol') == 'independent-v1'
+        if (posters or strict_reference) and len(slides) > 1:
+            expansion = require_expansion(plan_path.parent / REVIEW_HISTORY, plan, base=plan_path.parent)
+        trials=validate_trials(plan, plan_path.parent, required=(
+            standard_review and plan['brief']['input_mode'] != 'existing_deck'
+        ))
         if profile.get('style_targets') and plan['brief'].get('design_depth')!='page-design':
             raise ValueError('Reference-led authoring needs a page-design outline before SVGs (see brief-and-outline.md)')
         if [s['id'] for s in plan['slides']]!=[s.get('id',f'slide-{i:02}') for i,s in enumerate(slides,1)]:
             raise ValueError('Slide order must match the detailed outline')
-        for slide in plan['slides']:
+        for page, slide in enumerate(plan['slides'], 1):
             page_style(slide, families)
+            if slide['id'] in posters and slide.get('reference_use', {}).get('pages'):
+                page_targets = {ident for ident, target in style_targets.items() if page in target['pages']}
+                if not page_targets:
+                    raise ValueError(f"{slide['id']} needs page-specific reference style targets before the pilot")
+                group_targets = {group['target'] for source in slide['design']['poster_type'].values()
+                                 for group in source['groups'] if group['copy']}
+                if missing := group_targets - page_targets:
+                    raise ValueError(f"{slide['id']} small type refers to unknown page style targets: "
+                                     + ', '.join(sorted(missing)))
     prepared_pages = []
     planned_slides = {slide['id']: slide for slide in plan['slides']} if plan_path else {}
     for i, row in enumerate(slides, 1):
@@ -63,13 +90,17 @@ def initialize(spec_path,out):
                 raise ValueError(f'{ident} needs its own primary poster reference or an explicit extension')
             if not any(i in target['pages'] for target in style_targets.values()):
                 raise ValueError(f'{ident} needs a visual style target for its own poster review')
-        check_trial_fonts(svg, source.parent, trials, ident, planned.get('font_review', {}))
+        check_trial_fonts(svg, source.parent, trials, ident, planned.get('font_review', {}), slide_plan=planned)
         verify_svg_peers(svg, planned.get('type_peers'), i)
         prepared_pages.append((row, ident, source, svg))
     for d in ['project/svg_output','project/images','project/notes']:(out/d).mkdir(parents=True,exist_ok=True)
     save(out/'project/style-profile.json',profile)
     if plan_path:
         save(out/'project/plan.json',plan);write_documents(out/'project/plan.json')
+        if archive_required:
+            copy_content_history(plan_path.parent / REVIEW_HISTORY, out / REVIEW_HISTORY)
+        if expansion:
+            copy_pilot_history(expansion, out / REVIEW_HISTORY)
     pages=[];contracts={'schema':1,'pages':{}};sources=[]
     for i, (row, ident, source, svg) in enumerate(prepared_pages, 1):
         ids={e.get('id'):f'p{i}-'+e.get('id') for e in svg.iter() if e.get('id')}
@@ -110,8 +141,30 @@ const pageCount='''+str(len(pages))+''';let current=1;function show(n){current=M
     (out/'preview.html').write_text(document,encoding='utf-8')
     save(out/'delivery-scope.json',scope)
     build = {'schema':3,'title':title,'canvas':canvas,'pages':pages,'scope_sha256':sha(out/'delivery-scope.json'),'planning_required':bool(plan_path),'content_review_required':content_review_required,'font_trials_required':trials is not None,'planning_exemption':spec.get('planning_waiver')}
+    if plan_path:
+        build['photo_grounding_required'] = True
+        try:
+            build['photo_plan_base'] = os.path.relpath(plan_path.parent, out.resolve())
+        except ValueError:  # The plan can be on a different Windows volume.
+            build['photo_plan_base'] = str(plan_path.parent)
+        if strict_reference:
+            build['workflow_sha256'] = current_version()['sha256']
+            build['reference_fidelity_sha256'] = plan['content_intake']['reference_study']['fidelity_receipt_sha256']
+            proof = {'workflow_sha256': build['workflow_sha256'], 'fidelity_sha256': build['reference_fidelity_sha256'],
+                     'plan_base': build['photo_plan_base']}
+            if expansion:
+                proof['expansion_sha256'] = expansion['id']
+                proof['expansion_plan_sha256'] = expansion['version']['full_plan_sha256']
+            save(out/'project/reference-fidelity.json', proof)
+    if archive_required:
+        build['review_archive_required'] = True
     if plan_path and any(poster_review_applies(plan, slide) for slide in plan['slides']):
         build['poster_review_protocol'] = POSTER_REVIEW_PROTOCOL
+        build['poster_artwork_required'] = True
+        build['poster_copy_checklist_required'] = True
+        if poster_reference_ids(plan):
+            build['poster_study_depth_required'] = True
+            build['poster_lettering_required'] = True
     save(out/'build.json', build);refresh(out)
 
 if __name__=='__main__':

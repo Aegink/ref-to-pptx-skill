@@ -261,9 +261,18 @@ def main():
     verify = actions.add_parser('check', help='Check a locked rubric and actual PPT review')
     verify.add_argument('--rubric', type=Path, required=True)
     verify.add_argument('--review', type=Path, required=True)
+    verify.add_argument('--archive', type=Path, help='Project review-history directory for the independent score report')
+    verify.add_argument('--response', type=Path, help='Markdown response to the prior score round')
     args = parser.parse_args()
     try:
         result = check(args.rubric, args.review)
+        if args.archive:
+            from review_archive import record, sha_bytes
+            rubric, report = args.rubric.read_bytes(), args.review.read_bytes()
+            revision = args.response.read_text(encoding='utf-8-sig') if args.response else ''
+            record(args.archive, 'pilot-score', 'pilot', {'rubric_sha256': sha_bytes(rubric), 'report_sha256': sha_bytes(report)},
+                   result['reviewer'], 'passed' if result['status'] == 'passed' else 'returned', report.decode('utf-8'),
+                   requirements=result['failures'], response=revision, artifacts={'rubric': rubric.decode('utf-8')}, track_returns=True)
     except (OSError, ValueError, TypeError, KeyError, DecimalException, zipfile.BadZipFile, ElementTree.ParseError) as error:
         parser.exit(2, f'Invalid pilot review: {error}\n')
     print(json.dumps(result, indent=2, ensure_ascii=False))

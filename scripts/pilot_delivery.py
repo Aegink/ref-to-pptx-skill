@@ -112,6 +112,11 @@ def proof(root, profile, families, family, pilot, rubric_path, review_path, veri
     scores = check_scores(rubric_path, review_path)
     if scores['status'] != 'passed':
         raise ValueError('Pilot score rejected: ' + '; '.join(scores['failures']))
+    if pilot_build.get('review_archive_required'):
+        from review_archive import DIRECTORY, require_latest
+        require_latest(pilot / DIRECTORY, 'pilot-score', 'pilot',
+                       {'rubric_sha256': sha(rubric_path), 'report_sha256': sha(review_path)}, scores['reviewer'],
+                       report=review_path.read_bytes().decode('utf-8'))
     critical = {row['id'] for row in rubric['similarity'] if row.get('critical') is True}
     if missing := sorted(full_targets.keys() - critical):
         raise ValueError('Missing critical pilot similarity criteria for style targets: ' + ', '.join(missing))
@@ -127,9 +132,9 @@ def proof(root, profile, families, family, pilot, rubric_path, review_path, veri
             raise ValueError(f'Scored {key} does not match the currently verified single-slide pilot')
     pilot_plan = read(pilot / 'project/plan.json')
     full_plan = read(root / 'project/plan.json')
-    for field in ('pages', 'observations'):
-        original = full_plan['reference_selection'][field]
-        compared = pilot_plan['reference_selection'][field]
+    for field in ('pages', 'observations', 'poster_studies'):
+        original = full_plan['reference_selection'].get(field, {})
+        compared = pilot_plan['reference_selection'].get(field, {})
         if any(original.get(key) != compared.get(key) for key in full_use['pages']):
             raise ValueError(f'The original reference {field} changed')
     return {

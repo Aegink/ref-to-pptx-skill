@@ -4,6 +4,36 @@
 
 以当前环境实际可用的工具和路径为准。需要 Python 3.12+、Node.js 20+、Playwright 和 Chromium 浏览器，以及参考稿所用的字体。检查图片和 PDF 时还会用到 Pillow 和 PyMuPDF。命令中的 `python` 和 `node` 可换成本机对应的可执行文件。
 
+## 默认工作目录
+
+先确定本次演示文稿的工作目录。用户指定的路径优先。未指定时，有当前项目就在项目根目录下建一个子文件夹，例如 `<项目根>/<主题>-PPT/`。没有当前项目就在当前工作目录下建同样的子文件夹。参考稿或附件的位置用于读取原件。续做同一份稿时复用已经选定的工作文件夹。
+
+新稿的调研底稿、原图拆解、逐页设计、素材、试排、评审存档、HTML 和 PPTX 都归入这个子文件夹。可把计划和底稿放在 `authoring/`，冻结的原图和评审原件放在 `authoring/private/`，试排和正式构建放在 `work/`。下面示例中的项目数据路径以所选工作文件夹为基准。从该文件夹运行命令时，示例中的 `scripts/...` 和已安装的 `vendor/ppt-master` 使用 Skill 安装目录下的绝对路径。
+
+修订已有演示项目时，优先复用其制作工作文件夹。若已有构建直接位于项目根目录且暂无制作工作文件夹，将新增的补丁、对照稿、临时素材和另存的成稿归入 `<项目根>/制作过程/`，在既定位置更新 SVG、备注、构建清单和版本关联的评审存档。导出时 `--out` 指向现有构建目录，`--pptx` 指向制作工作文件夹里的新版文件。
+
+## 动手前检查制作阶段
+
+先在[分阶段交接](stage-handoff.md)找到当前阶段和相关文件，再查看这一节的命令。每次动作开始前从同一个当前 Skill 目录调用检查和工具。用 `python scripts/workflow_version.py` 查看正文、引用和脚本的版本指纹。计划文件用全稿工作副本。参考清单阶段 `slides` 可只有临时 ID 和 `reference_use`，先配齐用户要求覆盖的原页。待审或已退回时，继续补充本关原图观察、事实或整改证据，归档该轮结论并交子代理复审。阶段通过后开始本关允许的动作。
+
+| 阶段 | 动手前核对 | 本次放行范围 |
+| --- | --- | --- |
+| `outline` | 当前调研底稿的独立结论（适用时），完整参考拆解的独立结论与原图覆盖（有参考时），以及按项目需要从原图独立确定的关键判据。 | 定新稿页序、写逐页大纲。可以先写拟用素材和字体的规格、用途、出处计划及预期落位。 |
+| `pilot` | 独立通过的全稿大纲和前置存档。全稿 `brief.pilot_pages` 列经过大纲审核的代表页 ID，涵盖各实质不同的页型和需要试出的原图关系。 | 一次只制作一个已指定的代表页。选取实际素材、调用生图、试字、写排版源文件和渲染试排均按该页 ID 执行。 |
+| `full` | 当前已通过的全稿大纲。多页海报与采用独立原图判定的多页项目先获独立扩稿放行。采用独立原图判定时，当前代表页须覆盖全部已审难点，并有 HTML 与实际 PPTX 的独立判定。 | 制作其余页面的素材、SVG、排版文件、批量渲染和联系表。把多页图稿称为概念稿、小样或几何检查仍属于本阶段。 |
+
+自编脚本用 `authoring_gate.py run` 启动。校验未通过时，子进程不会启动。生成器从环境变量 `REF_TO_PPTX_APPROVED_PAGES` 读取本次可制作的页面 ID 数组，在生成素材、SVG 及渲染前按该数组筛选。大纲阶段数组为空，只写规划。直接使用生图工具时，先运行对应阶段的 `check`，每个请求的页面范围与通过记录一致。已经生成的提前产物可作为待审草稿保留，后续使用前按当前阶段复核。没有参考时从简报和已提供的内容起步。
+
+```bash
+python scripts/authoring_gate.py check outline --plan authoring/reference-plan.json
+python scripts/authoring_gate.py run outline --plan authoring/reference-plan.json -- python authoring/write_outline.py
+python scripts/authoring_gate.py check pilot --plan authoring/plan.json --page p03
+python scripts/authoring_gate.py run pilot --plan authoring/plan.json --page p03 -- python authoring/compose.py
+python scripts/authoring_gate.py run full --plan authoring/plan.json -- python authoring/render_deck.py
+```
+
+使用 `plan_project.py write` 写新大纲也会先核对当前参考和调研。色调、字体试样或实际素材的选择使设计决定发生实质变化时，先同步大纲并归档受影响部分的复审，再继续。源素材文件尚未产出时可以先写预计路径和用途，实际制作后补绑定。
+
 <a name="initialize-a-new-project"></a>
 
 ## 初始化新项目
@@ -11,7 +41,7 @@
 有视觉参考时，先检查参考文件。只有简报时，从全稿视觉规范和逐页方案开始。
 
 ```sh
-python scripts/inspect_reference.py reference.pptx --out private/reference-evidence.json
+python scripts/inspect_reference.py reference.pptx --out authoring/private/reference-evidence.json
 # Save and check authoring/style-profile.json before drafting the page plan.
 python scripts/plan_project.py check-style --profile authoring/style-profile.json
 python scripts/plan_project.py write --plan authoring/plan.json
@@ -32,13 +62,80 @@ python scripts/build_html.py --spec authoring/pilot/deck.json --out work/pilot
 
 ### 完成单页试排
 
-保留完整大纲和全稿清单。选一页单独试排，沿用其固定页面 ID，为它另存逐页方案、制作配置和交付范围。将试排方案的页数和时长设为这一页，将适用要求、素材权限、出处和参考映射一并保留。试排使用的视觉规范沿用全稿设置，只保留适用于该页的 `style_targets`，并把其页码映射为 `1`。全稿视觉规范和输出目录供后续制作使用。
+保留完整大纲和全稿清单。选一页单独试排，沿用其固定页面 ID，为它另存逐页方案、制作配置和交付范围。将试排方案的页数和时长设为这一页，将适用要求、素材权限、出处和参考映射一并保留。独立原图判定的单页计划与全稿计划放同级，例如 `authoring/plan-dalian.json` 与 `authoring/plan.json`，共用 `authoring/private/` 中冻结的原图和报告。`authoring/pilot/deck.json` 可用 `"plan": "../plan-dalian.json"` 指向该计划。试排使用的视觉规范沿用全稿设置，只保留适用于该页的 `style_targets`，并把其页码映射为 `1`。全稿视觉规范和输出目录供后续制作使用。
 
-以下预览命令可用 `--out work/pilot` 运行。检查 HTML，在源文件修正问题并重新渲染。登记当前 HTML 的检查结果后，用锁定版本的 PPT Master 导出这页，查看实际 PPTX 的渲染。两种格式均通过检查后，执行 `review_gate.py finalize --out work/pilot`。采用 `reference-detail-v2` 的项目先[登记这份已评分的单页试排](pilot-scoring.md#最终交付核对试排)。只交付 HTML 时，执行 `finalize-preview`。将观察和修改记回全稿大纲和视觉规范，并在完整项目中采用修正后的 SVG。其余页面的源文件准备好后，执行 `build_html.py --spec authoring/deck.json --out work/my-deck`，再检查全稿。
+以下预览命令可用 `--out work/pilot` 运行。检查 HTML，在源文件修正问题并重新渲染。登记当前 HTML 的检查结果后，用锁定版本的 PPT Master 导出这页，查看实际 PPTX 的渲染。两种格式均通过检查后，执行 `review_gate.py finalize --out work/pilot`。只交付 HTML 时，最终构建执行 `finalize-preview`。将观察和修改记回全稿大纲和视觉规范。多页海报与采用独立原图判定的多页项目，先由独立子代理[放行扩稿](#逐轮评审存档和扩稿放行)，再开始制作其余页。全稿采用已验收的试排源。其余页面源文件准备好后，执行 `build_html.py --spec authoring/deck.json --out work/my-deck`，再检查全稿。采用独立原图判定的项目按当前扩稿审批核验代表页。沿用旧格式的 `reference-detail-v2` 构建可参照[旧试排登记流程](pilot-scoring.md#最终交付核对试排)。
+
+<a name="逐轮评审存档和海报扩稿放行"></a>
+
+### 逐轮评审存档和扩稿放行
+
+1. 调研、原图拆解和逐页设计每轮都保存子代理的完整原报告。返回后立即用 `review_archive.py content` 登记，通过和退回都登记。退回要求逐条写到当轮 `issues`。适用时先归档独立评审从原图确定的关键判据。修稿后送同一项独立复审，新一轮的 `--response` 说明每项怎么改、改在哪。文件默认放在计划文件旁的 `review-history/`。已构建项目修订用 `--archive <项目目录>/review-history` 接续原记录。完整拆解预检先于新稿大纲和生图。大纲预检通过后开始试排素材和制作。
+2. HTML 和 PPTX 每轮由子代理亲自填写当轮审查表，保存其独立判定的完整原件，再用 `review_gate.py record --file` 登记。制作代理可按原样登记评审文件。原报告没有给结论的项目保持待审。有上一轮失败时，在新提交的该页对象中用 `response` 说明针对性修改。登记时保留当轮报告、版本与截图。试排原始评分同样逐轮保存，给 `check_pilot_scores.py check` 传入 `--archive work/pilot/review-history`。被退回后在新一轮用 `--response` 指向修改说明。
+3. **扩稿由独立子代理放行。** 在剩余页开始制作前，将最新调研（如适用）、拆解和大纲的存档，连同测试各个难点的单页试排交给未参与撰写或制作的子代理。让它核对顺序，并亲自对照参考、当前 HTML 和实际 PPTX。适用时核对关键小字块的对应位置、字体特点、行款、疏密和图文关系。指出原图判据逐项是否已有证据，以及首轮遗留要求怎么复核。只验过标题、整体画面或可读性时给出退回要求。历史中保留实际放行或退回报告。只有放行通过并核对当前版本后，才开始画剩余页。拿不到独立结论时停在当前阶段。
+4. 扩稿检查会核对当前全稿计划和已经通过的 HTML/PPTX 代表页。当独立原图判定适用时，按从原图确定的难点核对覆盖。同一版式页族可选多张各有实质难点的代表页。全稿初始化时再次校验，单页试排可以独立开始。全稿 `review-history/` 保留前置记录和各试排历史。交付预检自动生成 `review-history.md`，把该链接一起交给用户。制作过程中也可查看当前历史。
+
+```bash
+python scripts/review_archive.py content --plan authoring/plan.json --stage reference-study
+python scripts/content_gate.py check-reference-study --plan authoring/plan.json
+python scripts/content_gate.py check --plan authoring/plan.json --new-build
+python scripts/review_archive.py expansion-form --plan authoring/plan.json --pilot work/pilot --output authoring/expansion-evidence.json
+python scripts/review_archive.py expansion --plan authoring/plan.json --pilot work/pilot --reviewer REVIEWER_ID --verdict passed --report authoring/expansion-review.json --reviewer-sha256 REPORT_SHA256
+python scripts/review_archive.py check-expansion --plan authoring/plan.json
+python scripts/review_archive.py show --archive work/my-deck/review-history --output work/my-deck/review-history.md
+```
+
+另两类前置存档用 `--stage research` 或 `--stage page-plan`。扩稿通过报告使用子代理自己的 JSON。填写 `reviewer`、`verdict: "passed"` 和 `sequence`。`sequence` 按适用环节 `research`、`reference-study`、`page-plan`、`html`、`ppt` 分别写具体核验依据。海报试排用 `small_type` 按页面 ID 记录 `reference`、`html`、`ppt` 三处对应的小字观察。若原图确实无构图性小字，子代理写清查过的区域以及当轮决定。
+
+采用独立原图判定时，先用 `expansion-form` 生成当前全稿计划、前置批准和实际样片的指纹，再交子代理亲自检查。通过报告保留表中的 `evidence_sha256`。子代理给出原报告路径与实际文件的 SHA-256，登记时传入 `--reviewer-sha256`。扩稿退回时用 `--verdict returned`，`--report` 可用原始 Markdown，并为每条要求重复传 `--requirement`。多个试排在两个命令中都重复传 `--pilot`。
+
+### 原图判据与当前画面
+
+使用原图的新 `reference-detail-v2` 项目、有原参考的海报，以及启用 `brief.reference_fidelity_protocol: "independent-relations-v1"` 的其他参考项目，采用独立原图判定。首先给独立子代理简报、原图 ID 与真实原参考的本地单页图片。参考如果是 PPTX 或 PDF，使用对应原页实际渲染的图片。归档评审前先请其独立收集关键关系、可否决条件和需要试出的难点。等这些原图判据形成后，再交设计或候选画面。
+
+由评审自己保存完整 JSON，原文件在项目中保留。下面是一条记录的示例。图片用计划文件所在文件夹下的相对路径，可用 PNG、JPEG 或 WebP。记录图片文件的小写 SHA-256。原图和候选页裁区均使用从左上角起算的归一化 `[x, y, width, height]`，坐标为 0 至 1。
+
+```json
+{
+  "reviewer": "<独立评审子代理 ID>",
+  "workflow_sha256": "<workflow_version.py 输出的 sha256>",
+  "references": {
+    "r1": {
+      "image": "private/reference-01.png",
+      "sha256": "<原参考图片 SHA-256>",
+      "relations": {
+        "rock-type-overlap": {
+          "region": [0.42, 0.19, 0.26, 0.41],
+          "observation": "岩尖从英文第三层的中段穿出，盖住下段笔画，两侧露出的字母仍可辨认。",
+          "failure": "山岩与整组标题上下完全分离，或遮住两侧用于辨识的字母。",
+          "challenge": "peak-overlap"
+        }
+      }
+    }
+  }
+}
+```
+
+将原始 JSON 路径和原文件 SHA-256 分别登记到 `content_intake.reference_study.fidelity_receipt` 和 `fidelity_receipt_sha256`，随参考拆解通过并归档。相应页面在 `design.reference_fidelity` 中将 `r1:rock-type-overlap` 映射到新画面的实际局部坐标。不同参考可使用相同的难点 ID，前提是确实能用同一个代表页证明这种处理。适用于正式逐页验收、无须独立试出的关系用 `"challenge": null`。大纲审核时同时检查 `brief.pilot_pages` 是否覆盖全部需要试出的难点。`authoring_gate.py check pilot` 的通过结果可按页面 ID 核对所覆盖的难点。完成单页试排时保留该页适用的关系和判据，评审后来若修正了原图依据或裁区，重新核对受影响的计划与画面。
+
+逐页设计的独立原报告也用 JSON。保留 `reviewer`、`workflow_sha256`、`draft_sha256`（`content_gate.py fingerprint --plan <计划文件>`）、`items` 与 `issues`。`items` 和 `issues` 原样写入 `plan_review`，每个页面和原图关系需要一个 `reference-relation:<页面 ID>:<原图 ID>:<关系 ID>` 关键检查。由子代理给出原文件路径与 SHA-256，再按[内容审核](content-intake.md)的 `receipt` 和 `receipt_sha256` 字段登记。方案变更后重新获取本轮原报告。
+
+正式验收 HTML 和实际 PPTX 时，用 `review_gate.py checklist` 生成当轮评审表。它包含冻结的逐条判据和本地整页、裁图对照路径。最终 PPTX 审查可核对原图、HTML 和实际 PPTX 的相应位置。整页检查构图和疏密，再放大当前判据的局部。独立评审用原表填写每个适用判据的实际观察及结论，保留当前截图和清单指纹。评审将原件留在项目目录，并交回实际路径与自己计算的原文件 SHA-256。正式登记使用同一个未改写的文件。
+
+```sh
+python scripts/review_gate.py checklist --out work/my-deck --stage html --output work/my-deck/html-checklist.json
+python scripts/review_gate.py record --out work/my-deck --stage html --file work/my-deck/html-reviewer-raw.json --reviewer-sha256 REPORT_SHA256
+```
+
+PPTX 各用一份表和原始报告，两个命令都换为 `--stage ppt`。多页终审表包含相邻页的 `deck-variation` 检查。只有原报告中已有明确判断的项目才登记通过。一个阶段的顺利导出、清晰文字或技术质检只支持对应检查。缺少关系、关键条件失败或版本过期时，根据原报告修源并复核真实渲染。最后按实际页序看整套，发现不同页面被套成同一布局就回到其对应的原稿关系复核。
+
+在现有项目采用这套流程时，保留旧稿、素材和原有报告。用当前安装版脚本、原参考和当前计划重建受影响的审批链与输出。新格式下通过的判断以本轮独立原件和实际截图为依据。
 
 <a name="preview-and-inspect"></a>
 
 ## 预览与检查
+
+采用独立原图判定时，HTML 和 PPTX 登记使用[当前逐项表与评审原文件](#原图判据与当前画面)里的 `--reviewer-sha256` 命令。下方简化记录示例用于普通页与旧构建。
 
 ```sh
 node scripts/render_check.cjs --out work/my-deck --playwright-module /path/to/node_modules/playwright --channel msedge
@@ -66,14 +163,30 @@ python scripts/review_gate.py pending --out work/my-deck --stage html
 
 ### 记录海报整页局部和字组
 
+#### 生成并填写海报逐项审查表
+
+新海报的 HTML 和实际 PPTX 渲染各生成一份表。用已审的原图和当前大纲自动列出所有小字组、原稿裁区、原稿行列数、拟用实际文案与位置。子代理拿原图和这一轮实渲逐项填 `reviewer`、`observation` 及各条的 `status`。保留表里当前截图和清单指纹。每个字组分别核对文案与行列、字形、间距与疏密、落位和图文关系。整页还核对小字覆盖、小字总体分布、标题与层级、图像叠层和实渲完整性。省略项也留在表中复核其影响。采用独立原图判定的其他页也用此命令生成对应判据表，两阶段各查看当轮原始证据。
+
+```sh
+python scripts/review_gate.py checklist --out work/my-deck --stage html --output work/my-deck/html-poster-checklist.json
+python scripts/review_gate.py record --out work/my-deck --stage html --file work/my-deck/html-poster-checklist.json
+```
+
+PPTX 验收使用 `--stage ppt` 并重新生成对应的表。每条文案行列项里的 `observed_lines` 填实际看到的行或列数，整组消失填 0，待核对可留空。标 `passed` 时，必须与表中的 `expected_lines` 一致。漏项或旧版表会被拒绝。任何 `failed` 或 `pending` 都不会放行，已提交的失败随评审归档并登记待修问题。修复后按新截图重审涉及的项目。
+
+各类页面如用了实景 AI 改图，这条命令也会在 `photo_edit_checks` 中生成逐图核对项。以原制作计划目录为基准定位保留的实拍原片，对照当前渲染核对主体身份、结构、位置关系，以及实际改动是否在允许范围。任一项未通过就退回。制作时 `authoring_gate.py` 报告列出 `photo_inputs`，自编处理脚本可从 `REF_TO_PPTX_PHOTO_INPUTS` 取得实际底图路径。调用 AI 编辑时把对应底图文件实际传给工具。
+
 明确要求整套以独立艺术海报呈现时，在计划 `brief.presentation_intent` 写 `"poster-series"`。混合类型稿在采用海报设计的页面写 `design.editorial_poster: true`。有实际视觉参考时逐页写 `reference_use`，选主参考或说明无直接对应原页的延伸，并给该页设置可观察的样式目标。这一模式用于文旅、艺术和杂志式海报。科研页沿用原有验收。既有工程继续使用所建版本的记录格式。
 
-用 `review_gate.py record --file` 分别给 HTML 和实际 PPTX 保存三项观察。已有密度协议的页继续加 `density` 字段。每项都须有不同的当前页实际观察及 `passed`、`failed` 或 `pending`；只有三项全部通过才能进入后续步骤。显式失败会留在现有问题清单，需修完并查看新渲染后登记解决。
+用 `review_gate.py record --file` 分别给 HTML 和实际 PPTX 保存整页、局部和字组三条摘要。已有密度协议的页继续加 `density` 字段。每项都须有不同的当前页实际观察及 `passed`、`failed` 或 `pending`。下例是旧版记录格式，也可用于理解新版完整审查表中的 `poster` 摘要字段。新版海报用上面生成的整张表审核。
+
+采用新海报逐项设计的页面在每轮记录实际子代理的 `reviewer` ID，它应与 `content_intake.author` 不同。子代理按当前像素和设计提供验收意见，记录随同截图和页面计划版本核对。
 
 ```json
 {
   "1": {
     "observation": "大字和照片在边界处交错，人物与完整题名都能辨认。",
+    "reviewer": "<实际评审子代理 ID>",
     "poster": {
       "composition": {"status": "passed", "observation": "参考中的人物横跨明暗交界，在横屏里改成头肩跨界，同时维持相邻空区。"},
       "detail": {"status": "passed", "observation": "图窗外的短签定位对象，旁边两行观察解释反光，另外一侧的留白保住轮廓。"},

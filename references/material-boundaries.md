@@ -27,6 +27,8 @@ Whenever a research deck uses an image or an explanatory visual outside that fol
 
 Start from that actual source. Follow the asset-fit and protected-region decisions in [executable page design](page-design-spec.md). Reuse, ordinary crop, authorized local edit and new generation are different actions. Preserve identity-bearing and factual details; compare the actual original and derivative before accepting an edit. A failed extraction is not permission to substitute a new subject.
 
+Use the same photo-editing route for any real subject, including when the original is located separately or extracted from the user's template. [Ground the edit in an actual permitted photograph of the subject](image-selection.md#现实对象的-ai-处理从实拍底图开始), provide that file to the edit tool and preserve the declared identifying features. A template used for style supplies visual direction; a verified photograph from it can separately serve as the edit input.
+
 ## Process images according to their role
 
 For each intended edit, consider the asset's role and the user's purpose before choosing a technique. Discipline alone is insufficient: a marketing deck can contain protected test results, and a scientific deck can contain a freely editable conceptual illustration.
@@ -70,5 +72,7 @@ For research decks, including paper presentations, deliver ordinary citations in
 Each source needs an ID, origin and a usable locator (file/page/figure or direct source URL), plus rights information for externally reused images. Each raster asset needs a source ID, SHA-256, purpose and status. A derived asset points to its parent source and describes the actual transformation. Generated assets record the creation brief and conceptual role. Notes alone do not make a copyrighted asset reusable.
 
 The plan's visual list identifies which assets belong on each page. The build check compares the raster bytes actually embedded with the declared hashes, checks page-scoped permissions and refuses generated images used as evidence. Native charts and diagrams still need their data or factual source in the page plan; the agent checks their semantic fidelity.
+
+For new raster assets with AI involvement, set `image_subject` to `real` or `creative`. On a real photo edit, declare the derivative source as `kind: derived`, `method: ai-edit`, with the supplied or external photo in `parents`. The `ai_edit` record has `base`, `tool`, `changes` and the specific identifying features in `preserve`. The base source has `photo_base` with `subject`, `file` and `sha256`, plus the normal locator and rights. A template photo locator identifies the slide and image. Use `method: ordinary` for raster derivatives without AI editing. AI edits are subject to generated-image permissions even when the parent is real, and still cannot be used as evidence. Keep edited assets and the actual source record together.
 
 The checks establish traceability and detect undeclared/disallowed assets. They do not independently authenticate a user statement, license, photograph or generated-image declaration. Inspect the original source and pixels when making those determinations.

@@ -49,7 +49,7 @@ def refresh(root):
         rendered.append(f'<section class="page" id="page-{row["page"]}">'+E.tostring(preview,encoding='unicode')+'</section>')
     if shell.count('<main class="pages">')!=1:raise ValueError('Unknown preview shell')
     page=root/'preview.html';page.write_text(re.sub(r'<main class="pages">.*?</main>',lambda _: '<main class="pages">'+''.join(rendered)+'</main>',shell,flags=re.S),encoding='utf-8');files.add(page)
-    for name in ['image_sources.json','reference-evidence.json','plan.json','outline.md','materials-and-decisions.md']:
+    for name in ['image_sources.json','reference-evidence.json','reference-fidelity.json','plan.json','outline.md','materials-and-decisions.md']:
         p=root/'project'/name
         if p.exists():files.add(p)
     m['files']=[{'path':p.relative_to(root).as_posix(),'sha256':sha(p)} for p in sorted(files)]

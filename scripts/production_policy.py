@@ -3,11 +3,24 @@ FIELDS=('detail_focus','composition_check','image_integration','reuse_and_variat
 DENSITY_PROTOCOL = 'page-density-v1'
 DENSITY_MODES = {'information': '信息页', 'poster': '海报页', 'quiet': '有意留白'}
 POSTER_REVIEW_PROTOCOL = 'poster-review-v1'
+POSTER_STUDY_FIELDS = (
+    ('composition', '画面结构、阅读顺序与疏密'),
+    ('background', '底色、材质与明暗'),
+    ('imagery', '主体、裁幅与图像处理'),
+    ('typography', '标题字形与全页文字层级'),
+    ('layering', '叠放、遮挡与图文关系'),
+)
 
 
 def poster_review_applies(plan, slide):
     return (plan.get('brief', {}).get('presentation_intent') == 'poster-series'
             or slide.get('design', {}).get('editorial_poster') is True)
+
+
+def independent_reviewer(reviewer, author):
+    return (isinstance(reviewer, str) and bool(reviewer.strip())
+            and isinstance(author, str) and bool(author.strip())
+            and ' '.join(reviewer.split()).casefold() != ' '.join(author.split()).casefold())
 
 
 def density_required(plan):

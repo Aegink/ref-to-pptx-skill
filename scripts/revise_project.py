@@ -14,10 +14,12 @@ from datetime import datetime
 from pathlib import Path
 
 from content_gate import require as require_content_review
+from grounded_images import review_rows as photo_review_rows
 from plan_project import documents, index, validate as validate_plan
 from font_trials import TRIAL, check_svg as check_trial_fonts, validate_trials
 from type_peers import verify_svg_peers
 from project_state import Q, checked, read, refresh, validate_svg, verify_manifest
+from review_archive import DIRECTORY as REVIEW_HISTORY
 
 XLINK_HREF = '{http://www.w3.org/1999/xlink}href'
 RASTER_MIME = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp'}
@@ -261,9 +263,24 @@ def plan_files(root, manifest, requested, patch_dir, actual_images, replacements
     candidate = original
     if requested is not None:
         candidate_path = (patch_dir / nonempty(requested, 'plan must be a reviewed local JSON path')).resolve()
-        candidate = validate_plan(read(candidate_path))
-        if manifest.get('content_review_required'):
-            require_content_review(candidate, candidate_path.parent)
+        photo_base = (root / manifest['photo_plan_base']).resolve() if 'photo_plan_base' in manifest else candidate_path.parent
+        candidate = validate_plan(read(candidate_path), photo_policy=manifest.get('photo_grounding_required', False),
+                                  source_base=photo_base)
+        if (root / 'project/reference-fidelity.json').is_file():
+            from content_gate import require_fidelity_items
+            from reference_fidelity import compiled_rows
+            _, relations = compiled_rows(root, candidate)
+            require_fidelity_items(candidate, relations)
+        edited_photos = photo_review_rows(candidate) if manifest.get('photo_grounding_required') else {}
+        if manifest.get('content_review_required') or edited_photos:
+            require_content_review(candidate, candidate_path.parent,
+                                   poster_study_depth=manifest.get('poster_study_depth_required', False),
+                                   poster_lettering_required=manifest.get('poster_lettering_required', False),
+                                   poster_artwork_required=manifest.get('poster_artwork_required', False),
+                                   poster_copy_checklist_required=manifest.get('poster_copy_checklist_required', False),
+                                   photo_policy=manifest.get('photo_grounding_required', False),
+                                   photo_base=photo_base,
+                                   archive=root / REVIEW_HISTORY if manifest.get('review_archive_required') or edited_photos else None)
         for key in (original.keys() | candidate.keys()) - {'content_intake', 'slides', 'sources', 'assets', 'font_trials'}:
             if original.get(key) != candidate.get(key):
                 raise ValueError('Local revision cannot change the deck plan field: ' + key)
@@ -369,7 +386,8 @@ def prepare(root, patch_path, *, expected_patch_sha256=None):
         trials = validate_trials(candidate)
         for page, svg in trees.items():
             planned = candidate['slides'][page - 1]
-            check_trial_fonts(svg, paths[page].parent, trials, planned['id'], planned.get('font_review', {}), staged=files)
+            check_trial_fonts(svg, paths[page].parent, trials, planned['id'], planned.get('font_review', {}),
+                              staged=files, slide_plan=planned, prefix=f'p{page}-')
             verify_svg_peers(svg, planned.get('type_peers'), page)
     result = {'pages': sorted(trees), 'files': [path.relative_to(root).as_posix() for path in files],
               'base_digest': manifest['build_digest'], 'reason': request.get('reason', '')}
