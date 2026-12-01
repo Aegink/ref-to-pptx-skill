@@ -67,7 +67,7 @@ python scripts/export_pptx.py --out work/my-deck --pptx work/my-deck/slides.pptx
 
 ## 模板与资料
 
-- [模板目录](template/)目前只有目录占位文件。以后发布的 PPT 模板会放在这里。可按用途下载，查看随附许可，再作为视觉参考交给 Skill。
+- [科研 PPT 版式参考](template/research/)提供完整 PDF 和代表页拼图。可先看预览选版式，再下载 PDF 作为视觉参考交给 Skill。
 - [页面布局指南](references/page-prototypes.md)是给 Skill 和读者看的文字排版参考，说明一页图文怎么摆、什么时候用、怎么检查。例如科研结果可以用并列图方便比较，文旅封面可以用一张主景承接标题。
 - [科研模板引用与鸣谢](TEMPLATE-CREDITS.md)记录所选论文的作者、DOI 和许可。
 
