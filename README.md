@@ -2,6 +2,8 @@
 
 给 Codex 等智能体使用的演示文稿 Skill。根据你上传的视觉参考和内容材料设计页面，先做 HTML 预览，再导出并核对可编辑的 PPTX。
 
+[更新公告](CHANGELOG.md)
+
 ## 安装
 
 1. [下载 ZIP](https://codeload.github.com/forguse/ref-to-pptx-skill/zip/refs/heads/main)，解压后将目录命名为 `ref-to-pptx`。保留 `SKILL.md` 和同目录下的其他文件。
