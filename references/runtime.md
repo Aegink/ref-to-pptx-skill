@@ -8,7 +8,7 @@
 
 先确定本次演示文稿的工作目录。用户指定的路径优先。未指定时，有当前项目就在项目根目录下建一个子文件夹，例如 `<项目根>/<主题>-PPT/`。没有当前项目就在当前工作目录下建同样的子文件夹。参考稿或附件的位置用于读取原件。续做同一份稿时复用已经选定的工作文件夹。
 
-新稿的调研底稿、原图拆解、逐页设计、素材、试排、评审存档、HTML 和 PPTX 都归入这个子文件夹。可把计划和底稿放在 `authoring/`，冻结的原图和评审原件放在 `authoring/private/`，试排和正式构建放在 `work/`。下面示例中的项目数据路径以所选工作文件夹为基准。从该文件夹运行命令时，示例中的 `scripts/...` 和已安装的 `vendor/ppt-master` 使用 Skill 安装目录下的绝对路径。
+新稿的调研底稿、原图拆解、逐页设计、素材、试排、评审存档、HTML 和 PPTX 都归入这个子文件夹。可把计划和底稿放在 `authoring/`，冻结的原图和评审原件放在 `authoring/private/`，试排和正式构建放在 `work/`。下面示例中的项目数据路径以所选工作文件夹为基准。从该文件夹运行命令时，示例中的 `scripts/...` 使用 Skill 安装目录下的绝对路径，并使用[自检报告显示的 Python](#official-conversion-dependency)。
 
 修订已有演示项目时，优先复用其制作工作文件夹。若已有构建直接位于项目根目录且暂无制作工作文件夹，将新增的补丁、对照稿、临时素材和另存的成稿归入 `<项目根>/制作过程/`，在既定位置更新 SVG、备注、构建清单和版本关联的评审存档。导出时 `--out` 指向现有构建目录，`--pptx` 指向制作工作文件夹里的新版文件。
 
@@ -64,7 +64,7 @@ python scripts/build_html.py --spec authoring/pilot/deck.json --out work/pilot
 
 保留完整大纲和全稿清单。选一页单独试排，沿用其固定页面 ID，为它另存逐页方案、制作配置和交付范围。将试排方案的页数和时长设为这一页，将适用要求、素材权限、出处和参考映射一并保留。独立原图判定的单页计划与全稿计划放同级，例如 `authoring/plan-dalian.json` 与 `authoring/plan.json`，共用 `authoring/private/` 中冻结的原图和报告。`authoring/pilot/deck.json` 可用 `"plan": "../plan-dalian.json"` 指向该计划。试排使用的视觉规范沿用全稿设置，只保留适用于该页的 `style_targets`，并把其页码映射为 `1`。全稿视觉规范和输出目录供后续制作使用。
 
-以下预览命令可用 `--out work/pilot` 运行。检查 HTML，在源文件修正问题并重新渲染。登记当前 HTML 的检查结果后，用锁定版本的 PPT Master 导出这页，查看实际 PPTX 的渲染。两种格式均通过检查后，执行 `review_gate.py finalize --out work/pilot`。只交付 HTML 时，最终构建执行 `finalize-preview`。将观察和修改记回全稿大纲和视觉规范。多页海报与采用独立原图判定的多页项目，先由独立子代理[放行扩稿](#逐轮评审存档和扩稿放行)，再开始制作其余页。全稿采用已验收的试排源。其余页面源文件准备好后，执行 `build_html.py --spec authoring/deck.json --out work/my-deck`，再检查全稿。采用独立原图判定的项目按当前扩稿审批核验代表页。沿用旧格式的 `reference-detail-v2` 构建可参照[旧试排登记流程](pilot-scoring.md#最终交付核对试排)。
+以下预览命令可用 `--out work/pilot` 运行。检查 HTML，在源文件修正问题并重新渲染。登记当前 HTML 的检查结果后，用 PPT Master 导出这页，查看实际 PPTX 的渲染。两种格式均通过检查后，执行 `review_gate.py finalize --out work/pilot`。只交付 HTML 时，最终构建执行 `finalize-preview`。将观察和修改记回全稿大纲和视觉规范。多页海报与采用独立原图判定的多页项目，先由独立子代理[放行扩稿](#逐轮评审存档和扩稿放行)，再开始制作其余页。全稿采用已验收的试排源。其余页面源文件准备好后，执行 `build_html.py --spec authoring/deck.json --out work/my-deck`，再检查全稿。采用独立原图判定的项目按当前扩稿审批核验代表页。沿用旧格式的 `reference-detail-v2` 构建可参照[旧试排登记流程](pilot-scoring.md#最终交付核对试排)。
 
 <a name="逐轮评审存档和海报扩稿放行"></a>
 
@@ -138,11 +138,11 @@ PPTX 各用一份表和原始报告，两个命令都换为 `--stage ppt`。多�
 采用独立原图判定时，HTML 和 PPTX 登记使用[当前逐项表与评审原文件](#原图判据与当前画面)里的 `--reviewer-sha256` 命令。下方简化记录示例用于普通页与旧构建。
 
 ```sh
-node scripts/render_check.cjs --out work/my-deck --playwright-module /path/to/node_modules/playwright --channel msedge
+node scripts/render_check.cjs --out work/my-deck
 python scripts/review_gate.py pending --out work/my-deck --stage html
 ```
 
-其他平台可使用本机安装的 Chromium 或适用的 Playwright 浏览器通道。查看 `pending` 列出的页面，为每页记录一项具体的视觉检查结果。单页示例为 `review_gate.py record --out work/my-deck --stage html --pages 1 --observation "The two plot areas start on the same visible edge and both legends are fully visible."`。批量登记时，在逐页检查后写成以页码为键的 UTF-8 JSON 对象。
+预览优先使用本机可启动的 Edge 或 Chrome，也可使用 Playwright Chromium。需要指定浏览器时加 `--channel msedge`、`--channel chrome` 或 `--channel chromium`。外部 Playwright 安装可以用 `--playwright-module /path/to/node_modules/playwright` 指定。查看 `pending` 列出的页面，为每页记录一项具体的视觉检查结果。单页示例为 `review_gate.py record --out work/my-deck --stage html --pages 1 --observation "The two plot areas start on the same visible edge and both legends are fully visible."`。批量登记时，在逐页检查后写成以页码为键的 UTF-8 JSON 对象。
 
 ```json
 {
@@ -229,25 +229,28 @@ python scripts/review_findings.py resolve --out work/my-deck --id F0001 --observ
 
 <a name="official-conversion-dependency"></a>
 
-## 安装官方转换工具
+## 安装运行环境与官方转换工具
 
-PPT Master 需单独下载，版本由 `dependency-lock.json` 锁定。
+从 Skill 安装目录运行一键安装。需要 Python 3.12+ 和 Node.js 20+（含 npm）。仅检查现有环境时加 `--check`。如果下载中断，重新运行安装命令即可重试。后续运行 Python 脚本时，用报告显示的解释器。
 
 ```sh
-python scripts/fetch_ppt_master.py --dest vendor/ppt-master
+python scripts/setup.py
+python scripts/setup.py --check
 ```
+
+完整的官方 PPT Master 从 6.9.0 起均可使用。安装脚本会复用找到的兼容版本，缺少时安装官方 6.9.0。可以给安装检查和导出传 `--ppt-master "PPT Master 安装目录"`，或设置 `PPT_MASTER_SKILL_DIR` 供后续命令使用。 [安装步骤](../README.md#安装)
 
 阅读 PPT Master 的 `SKILL.md`，运行署名检查，再查看它规定的流程选择方式。此项目的导出脚本通过官方快速转换接口，处理已经制作完成的 SVG 源文件。用户要求直接编辑原生 PPTX 时，使用 PPT Master 官方的原生编辑流程。保留上游声明和检查，并依据当前任务的授权判断是否需要请用户确认。
 
 ```sh
-python scripts/export_pptx.py --out work/my-deck --ppt-master vendor/ppt-master --pptx work/my-deck/result-v1.pptx
+python scripts/export_pptx.py --out work/my-deck --pptx work/my-deck/result-v1.pptx
 ```
 
-导出脚本会拒绝过期的源文件和审查记录，核对转换器是否为锁定版本，运行上游质量检查，并保留中间目录。导出和最终检查都会验证实际 PPTX 文件、逐页制作的文字内容及备注数量。回读文件可发现文字丢失和异常狭小的原生文本框。查看渲染结果时，应与原材料对照，确认标签、单位和结论清楚无误。
+导出脚本会拒绝过期的源文件和审查记录，核对转换器版本，运行上游署名与质量检查，并保留中间目录。导出和最终检查都会验证实际 PPTX 文件、逐页制作的文字内容及备注数量。回读文件可发现文字丢失和异常狭小的原生文本框。查看渲染结果时，应与原材料对照，确认标签、单位和结论清楚无误。
 
 ### 保留图表数据和表格单元格的编辑性
 
-当用户需要在 PowerPoint 中直接改数据或单元格时，先用真实数据完成包含这类对象的单页试排。按锁定版本 PPT Master 的 `references/native-data-interface.md` 编写与可见 SVG 一致的 JSON 和相应的 `data-pptx-replace-with="chart"` 或 `"table"`。在需要确保原生化的具名分组上添加 `data-ref-to-pptx-native-data="required"`，由此把要求绑定到项目源稿中。新画的 SVG 先同步图形和数据，再运行上游的 `stamp_native_fallbacks.py <svg-file-or-directory> --write`，随后初始化或刷新预览。
+当用户需要在 PowerPoint 中直接改数据或单元格时，先用真实数据完成包含这类对象的单页试排。按当前使用的 PPT Master 中的 `references/native-data-interface.md` 编写与可见 SVG 一致的 JSON 和相应的 `data-pptx-replace-with="chart"` 或 `"table"`。在需要确保原生化的具名分组上添加 `data-ref-to-pptx-native-data="required"`，由此把要求绑定到项目源稿中。新画的 SVG 先同步图形和数据，再运行上游的 `stamp_native_fallbacks.py <svg-file-or-directory> --write`，随后初始化或刷新预览。
 
 标记会在导出时启用 PPT Master 的原生图表与表格转换，并回读此工程内的有效图表和表格标记。已有有效标记需要一次启用时，也可给 `export_pptx.py` 加 `--native-charts-and-tables`。当前数据回读覆盖标准柱形、条形、折线、面积、饼、圆环和雷达图。表格按上游 `ppt-master.semantic-table.v2` 格式填写。用 `pptx-report.json` 和最终交付报告查看通过核验的对象。对图表核对类型、类别、系列及嵌入数据，对表格核对实际单元格。
 
@@ -298,7 +301,7 @@ HTML 和 PPTX 都可以用 `--pages 3 --observation "…"` 登记单页，或用
 
 初始化时，匿名内层图片使用最近的具名外层容器登记素材出处。遇到像素坐标的裁切路径，脚本会拒绝转换该文件。先把裁切路径和图片改用同一套归一化坐标，再继续处理。已经归一化的裁切路径会保留。
 
-对于不规则的带形照片裁切，使用锁定版本 PPT Master 中仅作用于图像的 `clipPath` 规范。一个局部路径或多边形即可生成原生自定义图片形状。注意半透明的盖层可能露出原图的矩形接缝。按上游文档 `references/shared-standards-core.md` 第 1.2 节制作，并检查实际导出的 PPTX。
+对于不规则的带形照片裁切，使用当前 PPT Master 中仅作用于图像的 `clipPath` 规范。一个局部路径或多边形即可生成原生自定义图片形状。注意半透明的盖层可能露出原图的矩形接缝。按上游文档 `references/shared-standards-core.md` 第 1.2 节制作，并检查实际导出的 PPTX。
 
 <a name="irregular-picture-geometry-in-office-renderers"></a>
 
@@ -314,4 +317,4 @@ HTML 和 PPTX 都可以用 `--pages 3 --observation "…"` 登记单页，或用
 4. 让裁切路径与原图使用同一套归一化坐标。避免按裁切后的图框再次归一化路径。具有语义的背景角色写在外侧的表现分组上。
 5. 在 HTML 和实际 PPTX 中找同一个容易识别的对象，比较其宽、高和相对于图框的位置。轮廓相同后，还要核实照片内容有无被拉伸或移位。
 
-按锁定版本的文档使用裁切功能，可保留可编辑的原生图片形状、裁切范围和原图比例。沿用已通过完整性校验的转换器实现，并保留幻灯片的可编辑文本。换用其他渲染器版本时，应重新核对效果。
+按当前转换器的文档使用裁切功能，可保留可编辑的原生图片形状、裁切范围和原图比例。沿用已通过完整性校验的转换器实现，并保留幻灯片的可编辑文本。换用其他渲染器版本时，应重新核对效果。

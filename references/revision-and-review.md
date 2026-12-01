@@ -116,7 +116,7 @@ PPTX is still packaged completely by the official converter. That is not a redes
 
 New failures should produce a focused regression case, not an ever-growing universal restriction on design.
 
-For native image silhouettes, a project may need an explicit source crop whose picture frame matches the visible silhouette bounds. Follow the pinned converter's crop-wrapper contract rather than inventing unsupported SVG attributes. Nested crop SVGs remain part of the same slide; browser checks must select the outer slide SVG, not mistake every nested SVG for another canvas. Keep a rendered example that exercises the exact failed case.
+For native image silhouettes, a project may need an explicit source crop whose picture frame matches the visible silhouette bounds. Follow the installed PPT Master version's crop-wrapper contract rather than inventing unsupported SVG attributes. Nested crop SVGs remain part of the same slide; browser checks must select the outer slide SVG, not mistake every nested SVG for another canvas. Keep a rendered example that exercises the exact failed case.
 
 
 ## Preserve the full delivery scope

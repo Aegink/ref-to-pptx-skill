@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// The browser profile is retained. No recursive cleanup is performed.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {pathToFileURL}=require('node:url');
 const audit=require('./layout_audit.cjs');
 const fontEnvironment=require('./font_environment.cjs');
+const {launchBrowser}=require('./browser_runtime.cjs');
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 function arg(name,def){const i=process.argv.indexOf(name);return i<0?def:process.argv[i+1];}
 (async()=>{
@@ -15,18 +15,18 @@ function arg(name,def){const i=process.argv.indexOf(name);return i<0?def:process
  const expectedCanvas=[0,0,...profile.canvas].join(' ');
  const previous=fs.existsSync(path.join(root,'preview-report.json'))?JSON.parse(fs.readFileSync(path.join(root,'preview-report.json'),'utf8')):{};
  for(const item of manifest.files){const h=crypto.createHash('sha256').update(fs.readFileSync(path.join(root,item.path))).digest('hex');if(h!==item.sha256)throw new Error('Rebuild HTML after changing '+item.path);}
- const modulePath=arg('--playwright-module',process.env.PLAYWRIGHT_MODULE||'playwright');
- const {chromium}=require(modulePath);
- const channel=arg('--channel',process.platform==='win32'?'msedge':undefined);
- const options={headless:true,viewport:{width:Math.ceil(profile.canvas[0]+110),height:Math.ceil(profile.canvas[1]+230)},deviceScaleFactor:1,timeout:30000};
- if(channel&&channel!=='chromium')options.channel=channel;
+ const contextOptions={viewport:{width:Math.ceil(profile.canvas[0]+110),height:Math.ceil(profile.canvas[1]+230)},deviceScaleFactor:1};
  fs.mkdirSync(path.join(root,'screenshots'),{recursive:true});
- console.log('Opening local HTML in '+(channel||'Chromium')+' (30 second launch timeout)...');
- const browser=await chromium.launchPersistentContext(path.join(root,'browser-profile'),options);
+ const {browser,channel,page}=await launchBrowser({
+  channel:arg('--channel'),playwrightModule:arg('--playwright-module'),
+  contextOptions,onAttempt:candidate=>console.log('Trying '+candidate+' (30 second launch timeout)...')
+ });
+ console.log('Opening local HTML in '+channel+'...');
  const report={build_digest:manifest.build_digest,pages:[],javascript_errors:[],fonts:[],status:'failed'};
- report.environment=hash(JSON.stringify({browser:browser.browser()?.version(),node:process.version,platform:process.platform,fonts:fontEnvironment(),checker:hash(fs.readFileSync(__filename)),audit:hash(fs.readFileSync(require.resolve('./layout_audit.cjs'))),fontChecker:hash(fs.readFileSync(require.resolve('./font_environment.cjs')))}));
  try{
-  const page=await browser.newPage();page.on('pageerror',e=>report.javascript_errors.push(String(e)));
+  report.browser={channel,version:browser.version()};
+  report.environment=hash(JSON.stringify({browser:report.browser,node:process.version,platform:process.platform,fonts:fontEnvironment(),checker:hash(fs.readFileSync(__filename)),audit:hash(fs.readFileSync(require.resolve('./layout_audit.cjs'))),fontChecker:hash(fs.readFileSync(require.resolve('./font_environment.cjs'))),browserRuntime:hash(fs.readFileSync(require.resolve('./browser_runtime.cjs')))}));
+  page.on('pageerror',e=>report.javascript_errors.push(String(e)));
   await page.goto(pathToFileURL(path.join(root,'preview.html')).href,{waitUntil:'load'});
   await page.evaluate(()=>document.fonts.ready);
   await page.evaluate(()=>show(1));

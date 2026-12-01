@@ -9,16 +9,17 @@ from plan_project import verify_build
 from east_asian_fonts import preserve_fonts, requested_fonts
 from native_data_review import native_requirements
 from type_peers import published_peer_pages
+from ppt_master_runtime import inspect_ppt_master, resolve_ppt_master
 SKILL=Path(__file__).resolve().parents[1]
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--out',required=True,type=Path,help='Directory produced by build_html.py')
-    ap.add_argument('--ppt-master',type=Path,default=os.environ.get('PPT_MASTER_SKILL_DIR'))
+    ap.add_argument('--ppt-master',type=Path,help='Path to a complete PPT Master skill directory (6.9.0 or later)')
     ap.add_argument('--pptx',type=Path,help='Defaults to OUT/template.pptx')
     ap.add_argument('--native-charts-and-tables', action='store_true',
                     help='Opt into native readback for all active PPT Master chart and table markers')
-    ap.add_argument('--allow-different-version',action='store_true',help='Use only after explicitly accepting a different converter version')
+    ap.add_argument('--allow-different-version',action='store_true',help=argparse.SUPPRESS)
     a=ap.parse_args();root=a.out.resolve()
     verify_build(root,final=True)
     prior=root/'export-manifest.json'
@@ -26,12 +27,11 @@ def main():
         last=json.loads(prior.read_text(encoding='utf-8'));p=Path(last['pptx'])
         if p.exists() and hashlib.sha256(p.read_bytes()).hexdigest()!=last['pptx_sha256']:
             raise ValueError('The last PPTX was edited outside this project. Adopt that PPTX through the native edit route before exporting; do not replace manual edits from stale SVGs.')
-    if not a.ppt_master:raise ValueError('Pass --ppt-master to the complete official skill directory')
-    master=a.ppt_master.resolve();lock=json.loads((SKILL/'references/dependency-lock.json').read_text(encoding='utf-8'))['ppt_master']
-    skill_file=master/'SKILL.md'
-    if not skill_file.is_file():raise FileNotFoundError(skill_file)
-    actual=hashlib.sha256(skill_file.read_bytes().replace(b'\r\n',b'\n')).hexdigest()
-    if actual!=lock['skill_md_sha256'] and not a.allow_different_version:raise ValueError('ppt-master version differs from the tested package; use the pinned version or explicitly accept and re-check it.')
+    try:
+        master=resolve_ppt_master(a.ppt_master)
+        master_version=inspect_ppt_master(master)
+    except (OSError, RuntimeError) as error:
+        ap.exit(1, f'{error}\n')
     m=json.loads((root/'build.json').read_text(encoding='utf-8'))
     for item in m['files']:
         if hashlib.sha256((root/item['path']).read_bytes()).hexdigest()!=item['sha256']:raise ValueError('Source changed after HTML build: '+item['path'])
@@ -66,7 +66,7 @@ def main():
     if export_path != dest:
         if dest.exists():raise FileExistsError(f'Output appeared during conversion: {dest}')
         export_path.rename(dest)
-    manifest = {'schema':1,'build_digest':m['build_digest'],'pptx':str(dest),'pptx_sha256':hashlib.sha256(dest.read_bytes()).hexdigest(),'pages':result['pages']}
+    manifest = {'schema':1,'build_digest':m['build_digest'],'pptx':str(dest),'pptx_sha256':hashlib.sha256(dest.read_bytes()).hexdigest(),'pages':result['pages'],'ppt_master_version':master_version}
     if native:
         manifest['native_data'] = result['native_data']
     (root/'export-manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')

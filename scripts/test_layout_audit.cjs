@@ -1,14 +1,13 @@
-// Behavioral fault injection; uses a retained browser profile, never removes trees.
+// Behavioral fault injection in an isolated browser context.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const audit=require('./layout_audit.cjs');
-const arg=n=>process.argv[process.argv.indexOf(n)+1];
+const {launchBrowser}=require('./browser_runtime.cjs');
+const arg=n=>process.argv.includes(n)?process.argv[process.argv.indexOf(n)+1]:undefined;
 (async()=>{
- const {chromium}=require(arg('--playwright-module'));
  const root=path.resolve(arg('--out'));fs.mkdirSync(root,{recursive:true});
- const browser=await chromium.launchPersistentContext(path.join(root,'test-browser-profile'),{channel:'msedge',headless:true,timeout:30000});
+ const {browser,page}=await launchBrowser({channel:arg('--channel'),playwrightModule:arg('--playwright-module')});
  const cases=[];
  try{
-  const page=await browser.newPage();
   const base='<rect width="400" height="300" fill="white"/><text id="a" x="20" y="50" font-size="20">标题甲</text><g id="group"><text id="b" x="220" y="50" font-size="20">标题乙</text></g>';
   const contract={rules:[{kind:'align',items:['a','b'],edge:'baseline',tolerance:1},{kind:'inside',items:['a'],box:[10,10,180,80]}],allow_overlap:[]};
   async function run(name,svg,rule,expected){
@@ -29,4 +28,4 @@ const arg=n=>process.argv[process.argv.indexOf(n)+1];
   await run('missing declared element',base,{rules:[{kind:'align',items:['a','missing'],edge:'top'}]},'invalid_contract');
  }finally{await browser.close()}
  fs.writeFileSync(path.join(root,'layout-fault-tests.json'),JSON.stringify({status:'passed',cases},null,2));console.log(JSON.stringify({status:'passed',cases:cases.length}));
-})().catch(e=>{console.error(e);process.exitCode=1});
+})().catch(e=>{console.error(String(e));process.exitCode=1});

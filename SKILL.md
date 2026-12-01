@@ -6,7 +6,7 @@ license: MIT
 
 # Ref to PPTX
 
-Build each page around the actual content in a coherent visual language. A supplied reference governs the visual choices the user selected. Use the [quick start](README.md#quick-start) for first-time setup.
+Build each page around the actual content in a coherent visual language. A supplied reference governs the visual choices the user selected. For first-time setup or dependency errors, run `python scripts/setup.py --check` from the Skill directory and follow the [installation guide](README.md#安装). Use the Python interpreter reported by setup for subsequent Python commands.
 
 ## 用户偏好：视觉效果优先
 
@@ -34,6 +34,6 @@ Run [the stage preflight](references/runtime.md#动手前检查制作阶段) bef
 ## Delivery rules
 
 - Protect supplied evidence and retain asset permissions. For [AI treatment of a real subject](references/image-selection.md#现实对象的-ai-处理从实拍底图开始), supply a permitted actual photo of that subject to the editing tool.
-- Keep ordinary text and required data, charts and diagrams editable. Preserve custom display lettering as a separate replaceable layer where needed for the requested visual result. Export with the pinned official PPT Master and inspect the actual output. Add a lower-right slide number only on explicit user request.
+- Keep ordinary text and required data, charts and diagrams editable. Preserve custom display lettering as a separate replaceable layer where needed for the requested visual result. Export with official PPT Master 6.9.0 or later and inspect the actual output. Add a lower-right slide number only on explicit user request.
 - Deliver the PPTX, outline and readable source record, with the relevant [font-saving reminder](references/runtime.md#font-saving-reminder-at-delivery). For research, citations go in that source record by default. Keep process, evidence provenance and unrequested defensive copy off the slide. [Delivery details](references/stage-handoff.md#四扩稿与交付)
 - Keep private references and extracted materials in the local project. For reusable publication, follow [privacy and attribution](references/privacy-and-attribution.md) and audit pixels, metadata and text.

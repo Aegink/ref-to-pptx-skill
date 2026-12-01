@@ -1,6 +1,6 @@
 # 本地 PPTX 模板的选页与填充
 
-用户指定现成 PPTX 并要求沿用原排版时，先选适合实际内容的页，再通过锁定版本的 PPT Master 原生编辑。用户拿 PPTX 作为视觉参考、允许重新构图时，按参考分析与试排流程制作。
+用户指定现成 PPTX 并要求沿用原排版时，先选适合实际内容的页，再通过 6.9.0 或更新版本的 PPT Master 原生编辑。用户拿 PPTX 作为视觉参考、允许重新构图时，按参考分析与试排流程制作。
 
 ## 先选页，再查看对象
 
@@ -22,10 +22,10 @@ python scripts/template_inventory.py inspect --pptx private/template-a.pptx --pa
 
 ## 填充与核对
 
-阅读已安装的 PPT Master 中 `workflows/edit-native-pptx.md`，使用其原生往返工作区。清单中的 `shape_id` 是源 PPTX 对象的 ID。结合导入后的页摘要和画面定位准确的编辑对象。
+运行 `python scripts/setup.py --check` 可查看实际使用的 PPT Master 目录。阅读该目录中的 `workflows/edit-native-pptx.md`，使用其原生往返工作区。清单中的 `shape_id` 是源 PPTX 对象的 ID。结合导入后的页摘要和画面定位准确的编辑对象。
 
 ```sh
-python vendor/ppt-master/scripts/pptx_to_svg.py private/template-a.pptx -o work/native-fill --inheritance-mode both --roundtrip
+python "<PPT Master 安装目录>/scripts/pptx_to_svg.py" private/template-a.pptx -o work/native-fill --inheritance-mode both --roundtrip
 ```
 
 把每条内容分配到源页、对象和用途。输出页序有变时，按上游流程保存 `page_plan.json`。修改对应源页的内容，刷新原生工作区摘要并运行上游往返质量检查。按上游命令用 `svg_to_pptx.py --roundtrip` 导出新稿。源图表数据或表格单元格有改动时，按原生数据接口更新并加 `--native-charts-and-tables`。

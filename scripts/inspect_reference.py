@@ -371,8 +371,13 @@ def inspect(path):
                           explicit_fonts=fonts.most_common(),explicit_colors=colors.most_common(20),explicit_font_sizes_hundredths_pt=sizes.most_common(),
                           media_count=sum(n.startswith('ppt/media/') for n in z.namelist()),warning='Inherited theme/master styling and grouped transforms require rendered inspection; these are explicit values only.')
     elif path.suffix.lower()=='.pdf':
-        import fitz
-        with fitz.open(path) as doc:result['pages']=[{'page':i+1,'size_points':[p.rect.width,p.rect.height],'text':p.get_text()} for i,p in enumerate(doc)]
+        try:
+            import pymupdf
+        except ModuleNotFoundError as error:
+            if error.name != 'pymupdf':
+                raise
+            import fitz as pymupdf
+        with pymupdf.open(path) as doc:result['pages']=[{'page':i+1,'size_points':[p.rect.width,p.rect.height],'text':p.get_text()} for i,p in enumerate(doc)]
     else:
         from PIL import Image
         with Image.open(path) as im:
